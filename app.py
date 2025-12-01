@@ -6,6 +6,7 @@ B2B Sourcing Consultant App with Landing Page
 import streamlit as st
 import streamlit.components.v1 as components
 import time
+import re  # <--- 여기 한 번만 선언하면 됩니다.
 
 # --- Page Configuration (Must be the first Streamlit command) ---
 st.set_page_config(
@@ -43,7 +44,10 @@ def show_email_form():
         submitted = st.form_submit_button("Get Started", use_container_width=True, type="primary")
         
         if submitted:
+            # 이메일 정규식 패턴
             email_pattern = r'^[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\.[a-zA-Z]{2,}$'
+            
+            # re 모듈을 사용하여 검사
             if not email or not re.match(email_pattern, email):
                 st.error("Please enter a valid email address.")
             else:
@@ -874,10 +878,8 @@ def main():
         </head>
         <body>
             <div style="position: relative; width: 100%; max-width: 448px; margin: 0 auto; padding: 20px;">
-                <!-- Ambient Glow Background (Behind Card) -->
                 <div style="position: absolute; z-index: 0; top: 50%; left: 50%; transform: translate(-50%, -50%); width: 150%; height: 150%; background: radial-gradient(circle, rgba(59, 130, 246, 0.2) 0%, rgba(168, 85, 247, 0.2) 100%); filter: blur(80px); -webkit-filter: blur(80px); border-radius: 50%; pointer-events: none;"></div>
                 
-                <!-- Dashboard Card (Floating Above Glow) -->
                 <div style="position: relative; z-index: 10; background: rgba(30, 41, 59, 0.9); backdrop-filter: blur(24px); -webkit-backdrop-filter: blur(24px); border: 1px solid rgba(51, 65, 85, 0.7); border-radius: 1rem; padding: 1.5rem; box-shadow: 0 25px 50px -12px rgba(0, 0, 0, 0.5), 0 0 60px rgba(59, 130, 246, 0.3); transform: rotate(2deg); transition: transform 0.5s ease;">
                     <div style="display: flex; justify-content: space-between; align-items: flex-start; margin-bottom: 1.5rem;">
                         <div>
@@ -1156,3 +1158,4 @@ elif st.session_state.show_email_form or st.session_state.get('show_email_page')
 else:
     # Otherwise, show the main landing page
     main()
+    
