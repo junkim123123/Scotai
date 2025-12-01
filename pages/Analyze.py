@@ -48,7 +48,7 @@ if 'shipment_input' in st.session_state:
 # --- 4. PAGE HEADER & INSTRUCTIONS ---
 st.title("📦 AI-Powered Landed Cost Estimator")
 st.markdown(
-    "**AI가 계산하는 예상 수입 원가, 마진, 그리고 리스크.**\n\n*정확한 최종 견적은 반드시 전문가의 검토가 필요합니다.*"
+    "**AI-calculated estimates for import costs, margins, and risks.**\n\n*A final, accurate quote requires review by a human expert.*"
 )
 st.markdown("---")
 
@@ -70,46 +70,46 @@ if st.button("⚡ Try Example", use_container_width=True, type="secondary", help
 
 st.markdown("---")
 with st.container(border=True):
-    st.markdown("##### 👔 부장님의 조언 (A Tip from the Manager)")
+    st.markdown("##### 👔 A Tip from the Manager")
     st.markdown("""
-    AI는 당신이 제공한 정보를 바탕으로 똑똑하게 계산합니다. 하지만 **'쓰레기가 들어가면 쓰레기가 나온다'**는 말을 기억하세요.
-    - **상세한 설명:** '전자제품'보다는 '블루투스 스피커 모델명 X'처럼 구체적으로.
-    - **정확한 숫자:** 대략적인 수량과 가격이라도 정확할수록 결과가 현실에 가까워집니다.
+    The AI calculates smartly based on the information you provide. But remember the saying: **'Garbage in, garbage out.'**
+    - **Detailed Descriptions:** Be specific, like 'Bluetooth Speaker Model X' rather than just 'electronics'.
+    - **Accurate Numbers:** Even if they are estimates, the more precise the quantity and price, the more realistic the results.
     
-    **이 AI 분석은 당신의 비즈니스를 위한 강력한 시작점입니다.** 최종 결정 전에는 반드시 저희 전문가 팀과 현장 상황을 점검하여 리스크를 최소화하세요.
+    **This AI analysis is a powerful starting point for your business.** Before making a final decision, always check with our expert team and assess the on-the-ground situation to minimize risks.
     """)
 
 # --- 5. MAIN INPUT & VALIDATION ---
 def validate_input(text):
     """Provides real-time, experience-based feedback on the user's input."""
     if not text or len(text.strip()) < 10:
-        st.warning("부장님 한마디: '보고서는 좀 더 상세하게.' (10자 이상 입력해주세요)", icon="👔")
+        st.warning("A word from the manager: 'Reports should be more detailed.' (Please enter at least 10 characters)", icon="👔")
         return False
 
     text_lower = text.lower()
     missing = []
     # More specific keywords for product
     if not any(kw in text_lower for kw in ['product', 'item', 'unit', 'bag', 'box', 'chip', 'speaker', 'toy']):
-        missing.append("어떤 **상품**인지 알려주셔야 규제와 관세를 정확히 볼 수 있습니다.")
+        missing.append("You need to specify the **product** to accurately check regulations and tariffs.")
     # More specific keywords for origin
-    if not any(kw in text_lower for kw in ['from', 'korea', 'china', 'vietnam', '한국', '중국', '베트남']):
-        missing.append("**어느 나라**에서 오는지에 따라 물류비와 리스크가 크게 달라집니다.")
+    if not any(kw in text_lower for kw in ['from', 'korea', 'china', 'vietnam']):
+        missing.append("The **country of origin** significantly affects logistics costs and risks.")
     # More specific keywords for destination
-    if not any(kw in text_lower for kw in ['to', 'usa', 'us', 'europe', '미국', '유럽']):
-        missing.append("**도착 국가**를 알려주셔야 정확한 관세 계산이 가능합니다.")
+    if not any(kw in text_lower for kw in ['to', 'usa', 'us', 'europe']):
+        missing.append("The **destination country** is required for accurate tariff calculations.")
     # Price check
-    if not (re.search(r'\d', text) and any(kw in text_lower for kw in ['$', '¥', '€', '원', 'dollar', 'price', 'cost'])):
-        missing.append("단가가 빠졌네요. **가격** 정보는 수익성 분석의 핵심입니다.")
+    if not (re.search(r'\d', text) and any(kw in text_lower for kw in ['$', '¥', '€', 'won', 'dollar', 'price', 'cost'])):
+        missing.append("The unit price is missing. **Price** information is key to profitability analysis.")
     # Quantity check
-    if not re.search(r'\d{2,}', text) or not any(kw in text_lower for kw in ['quantity', '개', '장', '박스', 'units']):
-        missing.append("가장 중요한 **수량**이 빠지면 총비용을 계산할 수 없습니다.")
+    if not re.search(r'\d{2,}', text) or not any(kw in text_lower for kw in ['quantity', 'units', 'pieces', 'bags', 'boxes']):
+        missing.append("The most important detail, **quantity**, is missing. Total cost cannot be calculated without it.")
         
     if missing:
         # Show one suggestion at a time to not overwhelm the user
-        st.info(f"💡 **현장 전문가 조언:** {missing[0]}", icon="💡")
+        st.info(f"💡 **Expert Tip:** {missing[0]}", icon="💡")
         return True # Still valid to proceed, but with suggestions
     
-    st.success("✅ 좋습니다. 핵심 정보가 포함되어 분석의 정확도가 올라갑니다.", icon="👍")
+    st.success("✅ Great! The key information is included, which increases the accuracy of the analysis.", icon="👍")
     return True
 
 with st.container(border=True):
@@ -128,22 +128,22 @@ with st.container(border=True):
     is_valid_input = validate_input(user_input)
 
 # --- 6. ADVANCED OPTIONS ---
-with st.expander("⚙️ 전문가 설정 (Advanced Options)"):
-    st.info("이 옵션들은 AI의 분석 정확도를 더욱 높여줍니다. 확실하지 않다면 그냥 넘어가셔도 좋습니다.", icon="💡")
+with st.expander("⚙️ Advanced Options"):
+    st.info("These options will further increase the accuracy of the AI analysis. If you're unsure, you can skip them.", icon="💡")
     
     adv_col1, adv_col2 = st.columns(2)
     with adv_col1:
-        st.selectbox("운송 방식 (Freight Mode)", ["Auto-detect", "Ocean", "Air"], key="freight_mode")
+        st.selectbox("Freight Mode", ["Auto-detect", "Ocean", "Air"], key="freight_mode")
         st.text_input("HS/HTS Code", placeholder="e.g., 1905.90", key="hts_code")
         st.selectbox("Incoterm", ["FOB", "CIF", "EXW", "DDP"], key="incoterm")
     with adv_col2:
-        st.number_input("개당 무게 (Unit Weight in kg)", min_value=0.0, step=0.1, value=None, key="unit_weight")
+        st.number_input("Unit Weight in kg", min_value=0.0, step=0.1, value=None, key="unit_weight")
         st.radio(
-            "투자 성향 (Investment Profile)",
-            ["보수적 (Conservative)", "중립적 (Neutral)", "공격적 (Aggressive)"],
+            "Investment Profile",
+            ["Conservative", "Neutral", "Aggressive"],
             index=1,
             key="investment_profile",
-            help="선택한 성향에 따라 최종 Verdict와 전문가 코멘트의 톤이 조절됩니다."
+            help="The selected profile will adjust the tone of the final verdict and expert comments."
         )
 
 # Analyze Button - Prominent CTA
@@ -192,7 +192,7 @@ if analyze_button:
                 'retail_price': shipment_spec.target_retail_price or DEFAULT_RETAIL_PRICE,
                 'include_fba': "fba" in user_input_clean.lower() or shipment_spec.channel and "fba" in shipment_spec.channel.lower(),
                 'hts_code': hts_code_input.strip() if hts_code_input else '',
-                'investment_profile': st.session_state.get('investment_profile', '중립적 (Neutral)')
+                'investment_profile': st.session_state.get('investment_profile', 'Neutral')
             }
             
         except Exception as e:

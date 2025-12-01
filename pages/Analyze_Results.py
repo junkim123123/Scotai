@@ -39,8 +39,8 @@ st.markdown(LOADING_ANIMATION_CSS, unsafe_allow_html=True)
 st.markdown("""
     <div class="loading-container">
         <div class="loading-spinner"></div>
-        <h1 class="loading-title">베테랑 무역 전문가가 AI와 함께 분석 중...</h1>
-        <p class="status-text">잠시만 기다려주세요. 보통 10-20초 정도 소요됩니다. 저희는 지금:</p>
+        <h1 class="loading-title">Analyzing with Veteran Trade Experts and AI...</h1>
+        <p class="status-text">Please wait a moment. This usually takes 10-20 seconds. We are currently analyzing:</p>
         <ul style="text-align: left; max-width: 500px; margin: 1rem auto; color: #94a3b8; font-size: 0.9rem;">
             <li>Landed cost breakdown</li>
             <li>Profit margin analysis</li>
@@ -77,7 +77,7 @@ try:
         start_time = time.time()
         
         # Step 1: Initializing
-        update_status(STATUS_CONNECTING, 10, hint="고객님의 요청사항을 분석하며, 수십 년의 무역 데이터를 대조하고 있습니다.")
+        update_status(STATUS_CONNECTING, 10, hint="Analyzing your request and comparing it with decades of trade data.")
         
         # Get API key (optimized: check once)
         # Priority: external_api.gemini_api_key → GEMINI_API_KEY → environment variable
@@ -107,10 +107,10 @@ try:
         update_status(STATUS_AUTHENTICATING, 20, hint="Parsing your shipment details")
         
         # Step 3: Parsing input (Phase 1: Use new NLP parser if available)
-        update_status(STATUS_PARSING, 35, COLOR_CYAN, hint="전 세계 물류망과 관세 규정을 확인하여, 예상치 못한 비용을 찾아내고 있습니다.")
+        update_status(STATUS_PARSING, 35, COLOR_CYAN, hint="Checking global logistics networks and customs regulations to identify unexpected costs.")
         
         # Step 4: AI Analysis (Phase 1: Use new analysis engine if available)
-        update_status(STATUS_ANALYZING, 50, COLOR_CYAN, hint="AI의 분석에 현장 전문가의 노하우를 더해, 최종 리포트를 작성하고 있습니다.")
+        update_status(STATUS_ANALYZING, 50, COLOR_CYAN, hint="Combining AI analysis with expert know-how to generate the final report.")
         
         # Phase 4: Use new analysis engine (parse_user_input + run_analysis)
         result = None
@@ -150,23 +150,23 @@ try:
             elif "parse" in error_msg.lower() or "input" in error_msg.lower():
                 # More specific feedback for parsing errors
                 missing_info = []
-                if "product" not in user_input.lower(): missing_info.append("제품명")
-                if "quantity" not in user_input.lower() and not any(char.isdigit() for char in user_input): missing_info.append("수량")
-                if "price" not in user_input.lower() and "$" not in user_input and "원" not in user_input: missing_info.append("가격")
-                if "from" not in user_input.lower(): missing_info.append("출발 국가")
-                if "to" not in user_input.lower(): missing_info.append("도착 국가")
+                if "product" not in user_input.lower(): missing_info.append("product name")
+                if "quantity" not in user_input.lower() and not any(char.isdigit() for char in user_input): missing_info.append("quantity")
+                if "price" not in user_input.lower() and "$" not in user_input and "원" not in user_input: missing_info.append("price")
+                if "from" not in user_input.lower(): missing_info.append("origin country")
+                if "to" not in user_input.lower(): missing_info.append("destination country")
                 
                 if missing_info:
-                    user_friendly_msg = f"⚠️ **입력 정보 부족:** AI가 '{', '.join(missing_info)}' 정보를 찾지 못했습니다. 더 자세한 정보를 포함하여 다시 시도해주세요."
+                    user_friendly_msg = f"⚠️ **Missing Information:** The AI could not find the following information: {', '.join(missing_info)}. Please try again with more details."
                 else:
-                    user_friendly_msg = "⚠️ **입력 이해 불가:** 문장을 조금 더 명확하게 작성해주시면 AI가 더 정확하게 분석할 수 있습니다. (예: 5,000개의 XX를 한국에서 미국으로...)"
+                    user_friendly_msg = "⚠️ **Input Not Understood:** Please write a clearer sentence so the AI can analyze it more accurately. (e.g., 5,000 units of XX from Korea to the US...)"
             elif "timeout" in error_msg.lower():
-                user_friendly_msg = "⏱️ 분석 시간이 초과되었습니다. 잠시 후 다시 시도해주세요."
+                user_friendly_msg = "⏱️ Analysis timed out. Please try again in a few moments."
             else:
-                user_friendly_msg = "⚠️ 알 수 없는 오류가 발생했습니다. 입력 내용을 확인하시거나, 잠시 후 다시 시도해주세요."
+                user_friendly_msg = "⚠️ An unknown error occurred. Please check your input or try again shortly."
             
             # Fallback to legacy AI analysis if new engine fails
-            update_status(user_friendly_msg, 50, COLOR_CYAN)
+            update_status("Primary analysis failed. Attempting fallback...", 55, COLOR_CYAN, hint="This might take a few extra seconds.")
             try:
                 from src.ai import analyze_input
                 result = analyze_input(
@@ -185,9 +185,9 @@ try:
         
         # Step 5: Processing results
         if elapsed_time > 20:
-            update_status(STATUS_PROCESSING, 80, COLOR_GREEN, hint="복잡한 건이라 조금 더 시간이 걸리고 있습니다. 거의 다 됐습니다!")
+            update_status(STATUS_PROCESSING, 80, COLOR_GREEN, hint="This is a complex case, so it's taking a bit longer. Almost done!")
         else:
-            update_status(STATUS_PROCESSING, 80, COLOR_GREEN, hint="최종 리포트를 생성하고 있습니다. 거의 다 됐습니다!")
+            update_status(STATUS_PROCESSING, 80, COLOR_GREEN, hint="Generating the final report. Almost done!")
         
         # Step 6: Complete
         update_status(STATUS_COMPLETE, 100, COLOR_GREEN)
@@ -273,15 +273,16 @@ except Exception as e:
     status_text.text("❌ Analysis failed")
     
     # Show error with retry option
+    # Show error with retry option
     try:
         error_info = handle_error_with_retry_button(
         error=e,
             retry_callback=lambda: st.session_state.update({'analysis_status': None}),
-            lang="ko"
+            lang="en"
     )
     
         # Display error information
-        st.error(f"**{error_info.get('title', '오류 발생')}**")
+        st.error(f"**{error_info.get('title', 'An error occurred')}**")
         st.warning(error_info.get('message', str(e)))
         
         if error_info.get('suggestion'):
@@ -291,22 +292,21 @@ except Exception as e:
         if error_info.get('can_retry') and error_info.get('retry_callback'):
             col1, col2 = st.columns(2)
             with col1:
-                if st.button("🔄 다시 시도", type="primary"):
+                if st.button("🔄 Retry", type="primary"):
                     error_info['retry_callback']()
                     st.rerun()
             with col2:
-                if st.button("← Analyze로 돌아가기"):
+                if st.button("← Back to Analyze"):
                     st.switch_page("pages/Analyze.py")
         else:
-            if st.button("← Analyze로 돌아가기"):
+            if st.button("← Back to Analyze"):
                 st.switch_page("pages/Analyze.py")
     except Exception as inner_e:
         # Fallback error display
         logger.error(f"Error handling failed: {inner_e}", exc_info=True)
-        st.error(f"**예상치 못한 오류가 발생했습니다**")
-        st.warning(f"오류 내용: {str(e)}")
-        st.info("💡 페이지를 새로고침하거나 잠시 후 다시 시도해주세요.")
+        st.error(f"**An unexpected error occurred**")
+        st.warning(f"Error details: {str(e)}")
+        st.info("💡 Please refresh the page or try again in a moment.")
         
-        if st.button("← Analyze로 돌아가기"):
+        if st.button("← Back to Analyze"):
             st.switch_page("pages/Analyze.py")
-
