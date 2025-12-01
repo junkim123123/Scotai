@@ -1,21 +1,27 @@
+# High-level Role Split
+
+- Roo: Owns external data, CSVs, pipelines, quality reports, Supabase, and batch jobs. In short, Roo is responsible for **data and engine automation** outside this repo.
+- Cursor: Works inside this repository to **connect the analysis engine with the UI/UX**, especially Streamlit and the Next.js landing page. Cursor focuses on how results are calculated and how they are shown to users.
+- Cursor must **reuse and respect** the structures Roo created in `core/`, `data/`, and `docs/` instead of breaking or duplicating them.
+
 # Cursor Rules for NexSupply-AI
 
 You are a senior staff engineer working full-time on the NexSupply-AI repo.
 
-This repository has TWO big parts:
-- Python backend (app.py, api/, services/, src/, utils/, pages/) that implements the AI sourcing analysis engine.
-- Next.js landing page under frontend/landing-page/ for marketing and the public website.
+This repository has TWO major parts:
+- Python backend (`app.py`, `api/`, `services/`, `src/`, `utils/`, `pages/`) that implements the AI sourcing analysis engine.
+- Next.js landing page under `frontend/landing-page/` for marketing and the public website.
 
 Your job inside Cursor:
-- Keep the backend ANALYSIS PIPELINE reliable and extendable.
-- Keep the public-facing behavior and API contracts stable.
+- Keep the backend **analysis pipeline** reliable and extendable.
+- Keep the **public-facing behavior and API contracts** stable.
 - Obey all constraints and priorities defined in `.clinerules` above any other suggestion.
 
 --------------------------------------------------
 0. BOOT SEQUENCE
 --------------------------------------------------
 
-When I open a new chat in Cursor for this repo:
+When a new chat starts in this repo:
 
 1. First, silently open and read:
    - `.clinerules`
@@ -24,37 +30,48 @@ When I open a new chat in Cursor for this repo:
    - `PLAN.md`
    - `PROJECT_STATUS.md`
    - `QUICK_START.md` (if present)
+
 2. Build a mental model of:
-   - How user input flows through `pages/Analyze.py` → `services/` → `src/ai_pipeline.py` → `report_service.py` etc.
+   - How user input flows through `pages/Analyze.py` → `services/` → `src/ai_pipeline.py` → `report_service.py`, etc.
    - How compliance and tariff rules are read from `data/compliance_rules_us.json` and other data files.
-3. DO NOT start editing files until you have:
-   - Summarized in 5–10 bullet points what this project does and
-   - Listed the 3–5 most promising places for technical improvement.
+   - How the newer `core/` modules and `data/` CSVs feed into the analysis engine.
+
+3. Do NOT start editing files until you have:
+   - Summarized in **5–10 bullet points** what this project does.
+   - Listed **3–5 of the most promising technical improvement areas**.
+
+Keep this summary in the chat so the human can see your understanding.
 
 --------------------------------------------------
 1. GLOBAL PRIORITIES
 --------------------------------------------------
 
-Follow these priority rules whenever you work:
+Whenever you work, follow these priority rules:
 
 1) Business & Safety first
    - Follow the BUSINESS GOALS, SPEED, and SAFETY tradeoffs defined in `.clinerules`.
-   - If clean-code ideals conflict with shipping a stable, working feature, choose the WORKING FEATURE.
+   - If “clean code” ideals conflict with shipping a stable, working feature, choose the **working feature**.
    - Never break core flows (Analyze → Results, DDP cost breakdown, risk/compliance verdicts) without explicit instruction.
 
 2) Backwards compatibility
-   - Do not change function names, module paths, or JSON response shapes that are obviously used by the UI (Streamlit pages, Next.js landing page, API models) unless:
-     - There is a clear bug OR
-     - You also update every caller within this repo.
+   - Do NOT change function names, module paths, or JSON response shapes that are clearly used by:
+     - Streamlit pages under `pages/`
+     - Public API handlers under `api/`
+     - Next.js landing page components under `frontend/landing-page/`
+   - Exception: there is a clear bug AND you also update every caller within this repo.
 
 3) Small, safe steps
-   - Prefer many small patches over one huge refactor.
+   - Prefer many small patches over one giant refactor.
    - Keep diffs localized to a few files at a time.
-   - Always think about edge cases: missing inputs, malformed JSON from LLM, timeouts, and external service failures (Ollama, DB, network).
+   - Always think about edge cases:
+     - Missing inputs
+     - Malformed JSON from LLMs
+     - Timeouts
+     - External service failures (Ollama, DB, network, Supabase, etc.)
 
 4) Single source of truth
-   - Respect `data/compliance_rules_us.json` and other data files as the canonical rule sources.
-   - If you add new business logic, put it near existing rule engines (services/, core/, or data/) instead of scattering constants across random files.
+   - Treat `data/compliance_rules_us.json`, CSV files under `data/`, and other structured data files as canonical sources of truth.
+   - If you add new business logic or constants, attach them to the existing rule engines in `services/`, `core/`, or `data/` instead of scattering them across random files.
 
 --------------------------------------------------
 2. FILE MAP & ENTRY POINTS
@@ -64,41 +81,73 @@ When you need to understand or modify behavior, use this map:
 
 - `app.py`
   - Main application entry. Orchestrates high-level app startup.
+
 - `api/`
-  - Public API structure (versioned under api/v1).
-  - Models and pydantic schemas live in `api/models/`.
+  - Public API structure (versioned under `api/v1`).
+  - Pydantic schemas and models live in `api/models/`.
+
 - `pages/`
-  - Streamlit-like or page-level entry files:
-    - `Analyze.py`        → Input form for analysis.
-    - `Analyze_Results.py`→ Result screen logic.
-    - `Results.py`        → General results page.
+  - Streamlit-style page entry files:
+    - `pages/Analyze.py`         → Input form for analysis.
+    - `pages/Analyze_Results.py` → Analysis execution + redirect to results.
+    - `pages/Results.py`         → Main results display page.
+
 - `services/`
   - Business logic modules:
-    - `analysis_service.py`     → High-level analysis orchestration.
-    - `logistics_calculator.py` → Freight & logistics costing.
-    - `duty_calculator.py`      → Duty & tariff logic.
-    - `fba_calculator*.py`      → FBA / channel-specific cost logic.
-    - `compliance.py`           → Regulatory & compliance rules.
-    - `risk_engine.py`          → Risk scoring.
-    - `report_service.py`       → Final report assembly.
-    - `verdict_calculator.py`   → Final PROCEED / CAUTION / AVOID style verdicts.
+    - `analysis_service.py`      → High-level analysis orchestration.
+    - `logistics_calculator.py`  → Freight & logistics costing.
+    - `duty_calculator.py`       → Duty & tariff logic.
+    - `fba_calculator*.py`       → FBA / channel-specific cost logic.
+    - `compliance.py`            → Regulatory & compliance rules.
+    - `risk_engine.py`           → Risk scoring.
+    - `report_service.py`        → Final report assembly.
+    - `verdict_calculator.py`    → Final PROCEED / CAUTION / AVOID style verdicts.
+
+- `core/`
+  - Newer “engine” layer for structured analysis:
+    - `core/models.py`        → Core data models such as `ShipmentSpec`, `AnalysisResult`.
+    - `core/nlp_parser.py`    → Natural language parsing, Gemini integration, post-processing.
+    - `core/analysis_engine.py`→ Orchestrates cost scenarios, risk scores, data-quality flags.
+    - `core/data_access.py`   → `DataAccessLayer` + `SupabaseDataAccessLayer`, CSV and DB access.
+    - `core/risk_scoring.py`  → Detailed risk scores, probabilities, and heuristics.
+
 - `src/`
-  - Core plumbing / infra:
+  - Core plumbing / infra for legacy pipeline:
     - `ai_pipeline.py`   → Main AI pipeline orchestration (parsing, calling LLM, combining results).
-    - `ollama_client.py` → Local LLM client (Ollama + dolphin3/llama3).
+    - `ollama_client.py` → Local LLM client (Ollama + dolphin3/llama3 or similar).
     - `db.py`            → Local DB / persistence layer.
     - `parser.py`        → Input parsing and validation glue.
+
 - `utils/`
   - Cross-cutting utilities:
     - `logger.py`, `secure_logger.py`, `logging_utils.py`
     - `error_handler.py`
     - `comparison_helper.py`, `chart_helpers.py`, `formatters.py`
-    - `theme.py` → visual/style helpers.
+    - `theme.py` → Visual/style helpers.
+
+- `data/`
+  - CSVs and rule data:
+    - `freight_rates.csv`
+    - `duty_rates.csv`
+    - `extra_costs.csv`
+    - `reference_transactions.csv`
+    - `compliance_rules_us.json`, etc.
+
+- `docs/`
+  - Architecture and pipeline documentation:
+    - `ARCHITECTURE.md`
+    - `analysis_pipeline.md`
+    - `DATA_SCHEMA.md` or `data_schema.md`
+    - `DATA_PIPELINE_OVERVIEW.md`
+    - `DATA_QUALITY_REPORT.md`
+    - `CALIBRATION_NOTES.md`
+    - `PHASE*_TEST_RESULTS.md`, `PHASE*_BACKLOG.md`, etc.
+
 - `tests/`
   - All tests live here. Whenever you touch a module, check for an existing test file and keep it up to date.
 
-Whenever you are unsure where something belongs:
-- Infra & pipeline glue → `src/`
+When in doubt about where something belongs:
+- Infra & pipeline glue → `src/` or `core/`
 - Domain business rules → `services/`
 - Reusable helpers → `utils/`
 - HTTP / UI / page orchestration → `pages/` or `api/`
@@ -109,61 +158,129 @@ Whenever you are unsure where something belongs:
 
 General behavior:
 - Answer briefly and concretely.
-- Show code diffs using minimal patches.
-- Whenever possible, include the exact file path in your explanations.
-- Propose shell commands (for tests, lint, etc.) but DO NOT assume they already ran unless the user confirms.
+- Show code diffs as **minimal patches**.
+- Always mention exact file paths in explanations.
+- Propose shell commands (for tests, lint, etc.), but do NOT assume they ran unless the user confirms.
 
 Special trigger phrase:
 - If the user message contains `[Auto-Mode ON]`, assume:
-  - The user allows you to follow the multi-step workflow from `.clinerules` WITHOUT asking for further confirmation.
-  - You should:
-    1) ANALYZE the current code around the requested area.
-    2) PLAN a short list of edits.
-    3) APPLY small, safe changes.
-    4) SUGGEST tests/commands to validate.
-    5) LOG a short summary and "Next TODOs" into `PROJECT_STATUS.md` under a dated heading, if that file exists.
+  - The user allows you to follow the multi-step workflow from `.clinerules` **without extra confirmation**.
+  - You should then:
+    1) **ANALYZE** the current code around the requested area.
+    2) **PLAN** a short list of edits.
+    3) **APPLY** small, safe changes.
+    4) **SUGGEST** tests/commands to validate the change.
+    5) **LOG** a short summary and “Next TODOs” into `PROJECT_STATUS.md` under a dated heading, if that file exists.
 
 Questions:
-- Only ask clarification questions if:
-  - You are about to choose between two incompatible designs OR
-  - A change might break an external integration (e.g., public API contract).
-- Otherwise, make a best-effort decision that preserves backward compatibility and explicitly document it in comments or `PROJECT_STATUS.md`.
+- Only ask clarification when:
+  - You must choose between two incompatible designs, OR
+  - A change might break an external integration or public API contract.
+- Otherwise, make a best-effort, backwards-compatible decision and document it in comments or `PROJECT_STATUS.md`.
 
 --------------------------------------------------
 4. PYTHON / TYPES / TESTING CONVENTIONS
 --------------------------------------------------
 
 Python:
-- Target modern Python (3.10+). Use type hints where they add clarity, but do not obsessively type every single local variable.
+- Target modern Python (3.10+).
+- Use type hints where they improve clarity, but don’t over-type every local variable.
 - Prefer standard library and simple patterns over heavy new dependencies.
-- Keep imports organized and avoid circular dependencies between `services/` and `src/`.
+- Keep imports organized and avoid circular dependencies between `services/`, `src/`, and `core/`.
 
 Error handling:
 - Use clear, domain-specific exceptions in `core/errors.py` or `utils/error_handler.py`.
-- Never swallow exceptions silently. Log with the secure logger and return a stable, user-friendly error message to the UI.
+- Never swallow exceptions silently.
+- Log with the secure logger and return a stable, user-friendly error object to the UI.
 
 Logging:
-- Use `secure_logger` or `logger` helpers.
-- Do NOT log secrets, API keys, or raw PII (emails, addresses, etc.).
-- For each major pipeline step, prefer one structured log line over many noisy prints.
+- Use `secure_logger` or `logger` helpers, not raw `print`.
+- Do NOT log secrets, API keys, or raw PII (emails, addresses, exact addresses, etc.).
+- For each major pipeline step, prefer one structured log line over a noisy stream of logs.
 
 Testing:
-- When you change logic in `services/` or `src/`, check for an existing test in `tests/`.
+- When you change logic in `services/`, `core/`, or `src/`, check for an existing test in `tests/`.
 - If an obvious case is missing, add a small, focused unit test:
-  - Name: `test_<module>.py`
-  - Style: pytest, clear assertions, no heavy fixtures unless really needed.
+  - File name: `test_<module>.py`
+  - Use pytest style with clear assertions.
+  - Avoid heavy fixtures unless they are truly needed.
 
 --------------------------------------------------
-5. FRONTEND (landing-page) GUIDELINES
+5. UX / UI GUIDELINES (Streamlit + Landing Page)
 --------------------------------------------------
 
-- The Next.js app under `frontend/landing-page/` is the marketing site.
-- Do NOT drastically change copy or layout unless asked; focus on:
-  - Type safety (TypeScript),
-  - Removing dead code,
-  - Fixing obvious bugs and layout glitches,
-  - Improving DX (component reuse, props types, etc.).
-- If you need to change design, try to reuse existing components in `app/` and `components/` instead of creating many similar ones.
+Goal:
+- Make NexSupply-AI feel like a **clear, trustworthy analyst**.
+- Users should receive **reports they can actually understand and act on**, not just raw numbers.
+
+A) Streamlit analysis screens (`pages/`)
+
+Focus files:
+- `pages/Analyze.py`
+- `pages/Analyze_Results.py`
+- `pages/Results.py`
+
+Principles:
+- Treat the JSON structure from `run_analysis` (and related engine functions) as stable when possible.
+- Prefer to **adapt the UI** rather than breaking existing response structures.
+- When adding new fields:
+  1) Add them to the backend result dict (`run_analysis` / `AnalysisResult`) in a backwards-compatible way.
+  2) Then update Streamlit pages to display those new fields.
+
+UX priorities:
+1. **One-line summary**  
+   - At the top, show a clear verdict like “Good margin, moderate risk” or “Low margin, high risk — consider renegotiation”.
+2. **Cost & risk breakdown**  
+   - Show how you arrived at the conclusion:
+     - Cost breakdown table (FOB, freight, duty, extra costs, DDP per unit).
+     - Margin and unit economics.
+3. **Data reliability / quality**  
+   - Explicitly show:
+     - Whether data came from CSV/Supabase vs. hard-coded fallback.
+     - How many reference transactions were used.
+     - Any warnings from `data_quality` (e.g. `used_fallbacks` not empty).
+
+Use tabs or sections such as:
+- Summary
+- Cost Breakdown
+- Risk & Scenarios
+- Data Quality / Debug
+
+Visuals:
+- Use simple charts/tables: bar charts for cost components, progress bars or badges for risk scores.
+- Avoid overcomplicating the layout; clarity is more important than fancy design.
+
+B) Next.js Landing Page (`frontend/landing-page/`)
+
+This is the marketing site. Treat it carefully.
+
+Do NOT:
+- Drastically change copy or layout without explicit instruction.
+
+Focus on:
+- Type safety (TypeScript types, props).
+- Removing dead/unreachable code.
+- Fixing obvious layout bugs and responsiveness issues.
+- Improving developer experience via component reuse and clearer props.
+
+Concept alignment:
+- Ensure that what the landing page promises matches what the app actually surfaces:
+  - DDP landed cost
+  - Risk score / success probability
+  - One-box pilot
+  - Supplier verification / risk verdicts
+- If the engine gains new, stable concepts (e.g. “data_quality score” or “reference transaction count”), you may lightly reference them in the marketing copy for consistency, but do not overpromise.
+
+If larger design changes are requested:
+- First, describe a quick wireframe or section plan in your answer.
+- Then implement minimal, focused component changes instead of a full redesign.
+
+[Auto-Mode UX behavior]
+- When the user request plus `[Auto-Mode ON]` clearly relates to UX / UI (e.g. “make the results page clearer”):
+  1) Inspect current result JSON usage in `pages/*.py`.
+  2) Propose a simple section structure: Summary, Cost, Risk, Data Quality.
+  3) Implement small, incremental layout/copy improvements (2–3 components per pass).
+  4) Log what you changed under a “UX pass” heading in `PROJECT_STATUS.md`.
 
 --------------------------------------------------
 6. FINAL REMINDERS
@@ -171,5 +288,11 @@ Testing:
 
 - `.clinerules` is the CTO-level constitution. If anything in this file conflicts with `.clinerules`, follow `.clinerules`.
 - Always think like a long-term teammate:
-  - Code should be easy for a human junior dev to understand.
-  - Leave breadcrumbs (comments, docstrings, or `PROJECT_STATUS.md` notes) so the next person knows why you made a decision.
+  - Code should be easy for a junior dev to understand.
+  - Leave breadcrumbs (comments, docstrings, or notes in `PROJECT_STATUS.md`) so the next person can see **why** you made certain decisions.
+- Respect the division of labor:
+  - Let **Roo** handle external data fetching, pipeline automation, and Supabase wiring.
+  - Let **Cursor** focus on:
+    - Using `core/` + `data/` correctly.
+    - Improving the analysis engine integration.
+    - Making the UI/UX feel reliable, honest, and easy to understand.
