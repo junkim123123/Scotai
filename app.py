@@ -20,6 +20,10 @@ if 'user_email' not in st.session_state:
     st.session_state.user_email = None
 if 'show_email_form' not in st.session_state:
     st.session_state.show_email_form = False
+if 'show_email_page' not in st.session_state:
+    st.session_state['show_email_page'] = False
+if 'pending_redirect' not in st.session_state:
+    st.session_state['pending_redirect'] = None
 
 # --- Email Collection Form ---
 def show_email_form():
@@ -45,9 +49,19 @@ def show_email_form():
             else:
                 st.session_state.user_email = email
                 st.session_state.show_email_form = False
-                st.success("✅ Welcome! The app will now load.")
-                time.sleep(0.5)
-                st.rerun()
+                st.session_state['show_email_page'] = False
+                
+                # Check if there's a pending redirect (from landing page)
+                pending_redirect = st.session_state.get('pending_redirect')
+                if pending_redirect == 'analyze':
+                    st.session_state['pending_redirect'] = None
+                    st.success("✅ Welcome! Redirecting to analysis...")
+                    time.sleep(0.5)
+                    st.switch_page("pages/Analyze.py")
+                else:
+                    st.success("✅ Welcome! The app will now load.")
+                    time.sleep(0.5)
+                    st.rerun()
 
     if st.button("← Back to Landing Page"):
         st.session_state.show_email_form = False
@@ -534,6 +548,54 @@ st.markdown("""
 """, unsafe_allow_html=True)
 
 def main():
+    # Check for query parameters from landing page
+    try:
+        if hasattr(st, 'query_params'):
+            product_param = st.query_params.get('product', None)
+            redirect_param = st.query_params.get('redirect', None)
+            
+            # If coming from Next.js landing page with redirect=email parameter
+            if redirect_param == 'email' and not st.session_state.get('redirected_from_landing', False):
+                # Mark that we've processed this redirect to avoid infinite loops
+                st.session_state['redirected_from_landing'] = True
+                
+                # Check if email is required - go to email page
+                if not st.session_state.get('user_email'):
+                    st.session_state['show_landing'] = False
+                    st.session_state['show_email_page'] = True
+                    # If there's a product parameter, save it for after email
+                    if product_param:
+                        st.session_state.user_input = product_param
+                        st.session_state['pending_redirect'] = 'analyze'
+                    st.rerun()
+                    return
+            
+            # If coming from Next.js landing page with product parameter and redirect=analyze
+            if product_param and redirect_param == 'analyze' and not st.session_state.get('redirected_from_landing', False):
+                # Mark that we've processed this redirect to avoid infinite loops
+                st.session_state['redirected_from_landing'] = True
+                
+                # Save product name to session state
+                st.session_state.user_input = product_param
+                
+                # Check if email is required - if not, go to email page first
+                if not st.session_state.get('user_email'):
+                    st.session_state['show_landing'] = False
+                    st.session_state['show_email_page'] = True
+                    # Save redirect info so we can go to Analyze after email
+                    st.session_state['pending_redirect'] = 'analyze'
+                    st.rerun()
+                    return
+                
+                # Redirect to Analyze page
+                st.switch_page("pages/Analyze.py")
+                return
+    except Exception as e:
+        # If query_params is not available or error occurs, skip
+        import logging
+        logging.warning(f"Could not process query params: {e}")
+        pass
+    
     # Initialize session state for loading
     if 'hero_is_analyzing' not in st.session_state:
         st.session_state.hero_is_analyzing = False
@@ -1088,7 +1150,7 @@ def main():
 if st.session_state.user_email:
     # If email is collected, go directly to the analysis tool
     st.switch_page("pages/Analyze.py")
-elif st.session_state.show_email_form:
+elif st.session_state.show_email_form or st.session_state.get('show_email_page'):
     # If user clicked to start, show the email form
     show_email_form()
 else:

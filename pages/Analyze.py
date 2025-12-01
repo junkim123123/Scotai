@@ -40,6 +40,10 @@ if 'shipment_input' in st.session_state:
     # If returning from the results page, restore the previous input
     st.session_state.user_input = st.session_state.shipment_input.get('user_input', '')
 
+# --- 3.5. CHECK SESSION STATE (product from landing page) ---
+# The product name should already be in session_state.user_input if coming from app.py redirect
+# No need to check query params here as app.py handles the redirect
+
 
 # --- 4. PAGE HEADER & INSTRUCTIONS ---
 st.title("📦 AI-Powered Landed Cost Estimator")
