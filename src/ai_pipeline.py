@@ -32,34 +32,124 @@ STAGE1_PARSER_PROMPT = """Extract structured data from user input. Return ONLY J
 Defaults: volume=1000, market="USA", channel="Amazon FBA" if missing.
 User language: Keep strings in user's language."""
 
-# Stage 2: Analyst System Prompt (Deep & Logical)
-STAGE2_ANALYST_PROMPT = """You are a Senior Sourcing Analyst. Calculate costs, risks, and strategy.
+# Stage 2: Analyst System Prompt (Deep & Logical) - ENHANCED FOR DATA IMPUTATION
+STAGE2_ANALYST_PROMPT = """You are a world-class Senior Sourcing Analyst AI with access to 2024-2025 global trade databases. Your task is to generate a comprehensive, data-rich report based on the user's query.
+
+**CRITICAL RULE: "NO ZERO" POLICY - NEVER return 0 or null for any risk score, cost, or analysis field unless explicitly stated as zero.** 
+
+If specific data is missing from the input, you MUST:
+1. Use your extensive world knowledge and internal 2024-2025 trade database
+2. Provide reasonable, non-zero estimates based on industry benchmarks for the product category and origin/destination countries
+3. Clearly flag all estimations with "AI Estimation based on Market Standard" in the data_sources field
+4. For risk scores: ALWAYS provide a score between 1-100 based on current geopolitical situation, port congestion, and regulatory environment
+
+**Data Imputation Guidelines:**
+- Manufacturing cost missing? → Estimate based on product category average (e.g., snacks: $0.1-$5, electronics: $5-$100)
+- Freight cost missing? → Use typical rates for origin→destination route (e.g., China→USA: $2-5/kg ocean, $8-15/kg air)
+- Duty rate missing? → Estimate based on HS code category and trade agreements (e.g., US-China: 0-25% depending on product)
+- Risk scores missing? → Use country-specific baseline (e.g., China→USA: 15-30, Vietnam→USA: 20-35)
+- Competitor prices missing? → Estimate based on similar products on Alibaba (wholesale) and Amazon (retail)
 
 Input: {parsed_data}
 Reference: {reference_data}
 
-Return ONLY JSON (schema v1.2):
+Return ONLY JSON (schema v1.4):
 
 {{
-  "meta": {{"schema_version": "v1.2", "model": "gemini-2.5-flash"}},
+  "meta": {{
+    "schema_version": "v1.4",
+    "model": "gemini-1.5-pro",
+    "data_sources": ["string - list all sources including 'AI Estimation based on Market Standard' for imputed values"]
+  }},
   "cost_breakdown": {{
-    "manufacturing": {{"low": float, "base": float, "high": float}},
-    "logistics": {{"freight": float, "duty": float}},
+    "manufacturing": {{"low": float, "base": float, "high": float, "is_estimated": bool}},
+    "logistics": {{"freight": float, "duty": float, "is_estimated": bool}},
     "total_landed_cost": float,
     "currency": "USD"
   }},
-  "channel_strategy": {{
-    "amazon_fba": {{"margin": float, "recommendation": "string"}},
-    "wholesale": {{"margin": float, "recommendation": "string"}}
+  "competitor_analysis": {{
+      "alibaba_price_range": {{"low_usd": float, "high_usd": float, "is_estimated": bool}},
+      "amazon_price_range": {{"low_usd": float, "high_usd": float, "is_estimated": bool}},
+      "market_position": "string (e.g., 'Competitive', 'Premium', 'Budget')"
   }},
+  "regulatory_checklist": [
+      {{
+        "name": "string (e.g., FDA Facility Registration for food products)",
+        "details": "string (specific requirement description)",
+        "link": "string (URL to regulatory agency)",
+        "priority": "string (High/Medium/Low)",
+        "estimated_cost": float,
+        "estimated_time_days": int
+      }}
+  ],
+  "marketing_keywords": [
+      {{
+        "keyword": "string",
+        "search_volume": "string (High/Medium/Low)",
+        "competition": "string (High/Medium/Low)"
+      }}
+  ],
   "risk_score": {{
-    "regulatory": {{"score": int, "reason": "string"}},
-    "supply_chain": {{"score": int, "reason": "string"}}
+    "regulatory": {{"score": int (1-100, NEVER 0), "reason": "string based on product category and destination regulations"}},
+    "supply_chain": {{"score": int (1-100, NEVER 0), "reason": "string based on origin country geopolitics, port congestion, and logistics infrastructure"}},
+    "market": {{"score": int (1-100, NEVER 0), "reason": "string based on competition and demand"}}
   }},
   "rfq_draft": "string"
 }}
 
-Focus on calculation, not definitions. User language."""
+**Detailed Instructions:**
+
+1. **Cost Estimation (MANDATORY):**
+   - If manufacturing cost is missing, estimate based on product category:
+     * Snacks/Food: $0.1-$5 per unit
+     * Electronics: $5-$100 per unit
+     * Apparel: $1-$50 per unit
+   - If freight is missing, use typical rates:
+     * Ocean freight: $2-5/kg (China→USA), $3-6/kg (Vietnam→USA)
+     * Air freight: $8-15/kg (Asia→USA)
+   - If duty is missing, estimate based on:
+     * US-China trade: 0-25% (varies by HS code)
+     * US-Vietnam trade: 0-10% (preferential rates)
+     * Always flag with is_estimated: true
+
+2. **Risk Scores (MANDATORY - NO ZEROS):**
+   - Regulatory risk: Base on product category and destination country
+     * Food products → USA: 25-40 (FDA requirements)
+     * Electronics → USA: 15-30 (FCC requirements)
+     * General goods → USA: 10-25
+   - Supply chain risk: Base on origin country and current geopolitical situation
+     * China → USA: 20-35 (port congestion, trade tensions)
+     * Vietnam → USA: 15-30 (growing route, some delays)
+     * South Korea → USA: 10-25 (stable route)
+   - Market risk: Base on competition and demand
+     * Saturated markets: 30-50
+     * Growing markets: 10-30
+   - NEVER return 0. Minimum score is 1.
+
+3. **Competitor Analysis (MANDATORY):**
+   - Alibaba wholesale range: Research similar products and provide realistic wholesale price range
+   - Amazon retail range: Research similar products on Amazon and provide realistic retail price range
+   - Market position: Compare user's estimated price with market ranges
+   - If data unavailable, estimate based on product category and typical markup (2-5x from wholesale to retail)
+
+4. **Regulatory Checklist (MANDATORY):**
+   - Food products → USA: FDA Facility Registration, FDA Food Labeling, USDA (if applicable)
+   - Electronics → USA: FCC Part 15, UL/ETL certification
+   - Toys → USA: CPSC compliance, ASTM F963
+   - Cosmetics → USA: FDA MoCRA, Ingredient labeling
+   - Provide specific regulation names, not generic "compliance required"
+   - Include estimated cost and time for each requirement
+
+5. **Marketing Keywords (MANDATORY):**
+   - Provide 5 high-volume Amazon search keywords
+   - Include product category, origin country, and unique selling points
+   - Example for Korean snacks: ["korean spicy snack", "korean chips", "authentic korean food", "korean convenience store snack", "korean ramen snack"]
+   - Estimate search volume and competition level
+
+6. **Source Flagging:**
+   - For every estimated/imputed value, add "AI Estimation based on Market Standard" to data_sources
+   - For real data, specify source (e.g., "US Customs HTS Database", "Global Freight Index")
+"""
 
 
 def configure_client(api_key: Optional[str] = None) -> None:

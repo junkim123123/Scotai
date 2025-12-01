@@ -74,7 +74,7 @@ GEMINI_MODEL = "gemini-2.5-flash"
 
 # PostgreSQL 연결 (Supabase)
 # 주의: 비밀번호에 @가 포함되어 있으므로 URL 인코딩 필요
-DATABASE_URL = "postgresql://postgres:Klm73598910%40@db.hcdhiiuoasbfgvoyoyli.supabase.co:5432/postgres"
+DATABASE_URL = "postgresql://postgres:YOUR_PASSWORD_ENCODED@YOUR_DATABASE_HOST:5432/postgres"
 
 ENVIRONMENT = "production"
 DEBUG = "false"
@@ -96,7 +96,7 @@ Supabase 대시보드에서:
 
 또는 psql 사용:
 ```bash
-psql "postgresql://postgres:Klm73598910@db.hcdhiiuoasbfgvoyoyli.supabase.co:5432/postgres" -f db/analysis_logs.sql
+psql "postgresql://postgres:YOUR_PASSWORD@YOUR_DATABASE_HOST:5432/postgres" -f db/analysis_logs.sql
 ```
 
 ### 5단계: 배포 검증

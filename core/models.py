@@ -131,6 +131,15 @@ class ShipmentSpec(BaseModel):
     model_config = {"frozen": False}  # Allow updates during validation
 
 
+class CompetitorAnalysis(BaseModel):
+    alibaba_price_range: Dict[str, float] = Field(..., description="Alibaba wholesale price range {low_usd, high_usd}")
+    amazon_price_range: Dict[str, float] = Field(..., description="Amazon retail price range {low_usd, high_usd}")
+
+class RegulatoryCheck(BaseModel):
+    name: str = Field(..., description="Name of the regulation or certification")
+    details: str = Field(..., description="Brief details about the requirement")
+    link: Optional[str] = Field(None, description="Link to the regulatory body")
+
 class AnalysisResult(BaseModel):
     """최종 분석 결과 - UI에 전달되는 완전한 데이터"""
     meta: Dict[str, Any]
@@ -143,6 +152,11 @@ class AnalysisResult(BaseModel):
     profitability: Optional[ProfitabilityMetrics] = None
     compliance_warnings: Optional[Dict[str, Any]] = None
     
+    # Phase 3: Rich Content
+    competitor_analysis: Optional[CompetitorAnalysis] = None
+    regulatory_checklist: List[RegulatoryCheck] = Field(default_factory=list)
+    marketing_keywords: List[str] = Field(default_factory=list)
+
     # Additional UI data
     raw_ai_response: Optional[Dict[str, Any]] = None
     

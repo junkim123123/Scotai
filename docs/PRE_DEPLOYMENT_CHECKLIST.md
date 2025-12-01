@@ -43,11 +43,11 @@
 
 ### 연결 정보 준비
 - [ ] Streamlit Cloud Secrets에 입력할 연결 정보 준비:
-  - Host: `db.hcdhiiuoasbfgvoyoyli.supabase.co`
+  - Host: `YOUR_DATABASE_HOST`
   - Port: `5432`
   - Database: `postgres`
   - Username: `postgres`
-  - Password: `Klm73598910@` (URL 인코딩: `%40`)
+  - Password: `YOUR_DATABASE_PASSWORD` (URL 인코딩 필요 시 `@`는 `%40`으로)
 
 ## 🚀 4. Git 푸시 준비
 
@@ -96,7 +96,7 @@ authorized_users = [
 
 GEMINI_API_KEY = "your-gemini-api-key"
 
-DATABASE_URL = "postgresql://postgres:Klm73598910%40@db.hcdhiiuoasbfgvoyoyli.supabase.co:5432/postgres"
+DATABASE_URL = "postgresql://postgres:YOUR_PASSWORD_ENCODED@YOUR_DATABASE_HOST:5432/postgres"
 
 ENVIRONMENT = "production"
 DEBUG = "false"

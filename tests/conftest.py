@@ -5,6 +5,7 @@ Shared test fixtures and configuration for all tests.
 
 import os
 import pytest
+import json
 from unittest.mock import patch
 from core.models import CostBreakdown, ParsedInput, AnalysisResult
 from core.costing import validate_cost_breakdown
@@ -71,10 +72,28 @@ def zero_cost_breakdown() -> CostBreakdown:
 def mock_gemini_api_key(monkeypatch):
     """
     모든 테스트에서 GEMINI_API_KEY를 자동으로 mock하는 fixture
-    실제 API 호출을 방지하기 위해 더미 키를 설정
+    실제 API 호출을 방지하기 위해 더미 키를 설정하고, API 호출 자체를 mock함
     """
     dummy_key = "TEST_DUMMY_API_KEY_FOR_UNIT_TESTS_ONLY_123456789"
     monkeypatch.setenv("GEMINI_API_KEY", dummy_key)
     monkeypatch.setenv("GEMINI_MODEL", "gemini-2.5-flash")
-    return dummy_key
+
+    # Mock the entire generate_content call to prevent network access
+    with patch('google.generativeai.GenerativeModel.generate_content') as mock_generate_content:
+        # Define a mock response object that mimics the real one
+        class MockResponse:
+            def __init__(self, text):
+                self.text = text
+
+        # The mock will return a valid JSON structure as a string
+        mock_response_text = json.dumps({
+            "product_category": "Test Product from Mock",
+            "detected_volume": 1234,
+            "target_market": "USA",
+            "sales_channel": "Amazon FBA",
+            "special_requirements": []
+        })
+        mock_generate_content.return_value = MockResponse(mock_response_text)
+        
+        yield mock_generate_content
 

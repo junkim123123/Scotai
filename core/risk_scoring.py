@@ -49,13 +49,42 @@ def compute_risk_scores(
     compliance_risk = _compute_compliance_risk(spec, data_quality)
     reputation_risk = _compute_reputation_risk(spec, data_quality)
     
+    # Get default scores (fallback)
+    default_scores = _get_default_risk_scores(spec)
+    
+    # 모든 점수가 0이거나 매우 낮으면 기본값 사용 (0점 방지)
+    final_scores = {
+        "price_risk": price_risk if price_risk > 0 else default_scores["price_risk"],
+        "lead_time_risk": lead_time_risk if lead_time_risk > 0 else default_scores["lead_time_risk"],
+        "compliance_risk": compliance_risk if compliance_risk > 0 else default_scores["compliance_risk"],
+        "reputation_risk": reputation_risk if reputation_risk > 0 else default_scores["reputation_risk"],
+    }
+    
+    # 최소값 보장 (계산된 값이 기본값보다 낮으면 기본값 사용)
+    final_scores = {
+        "price_risk": max(price_risk, default_scores["price_risk"] * 0.5),  # 최소 기본값의 50%
+        "lead_time_risk": max(lead_time_risk, default_scores["lead_time_risk"] * 0.5),
+        "compliance_risk": max(compliance_risk, default_scores["compliance_risk"] * 0.5),
+        "reputation_risk": max(reputation_risk, default_scores["reputation_risk"] * 0.5),
+    }
+    
     # Overall risk score (가중 평균)
     overall_risk_score = (
-        price_risk * 0.30 +
-        lead_time_risk * 0.25 +
-        compliance_risk * 0.25 +
-        reputation_risk * 0.20
+        final_scores["price_risk"] * 0.30 +
+        final_scores["lead_time_risk"] * 0.25 +
+        final_scores["compliance_risk"] * 0.25 +
+        final_scores["reputation_risk"] * 0.20
     )
+    
+    # Overall risk score가 0이면 기본값 사용
+    if overall_risk_score < 1.0:
+        overall_risk_score = (
+            default_scores["price_risk"] * 0.30 +
+            default_scores["lead_time_risk"] * 0.25 +
+            default_scores["compliance_risk"] * 0.25 +
+            default_scores["reputation_risk"] * 0.20
+        )
+        logger.warning(f"Overall risk score was too low, using default scores: {overall_risk_score:.1f}")
     
     # Success probability (리스크 점수가 낮을수록 성공 확률 높음)
     # 공식: success_probability = 1.0 - (overall_risk_score / 100)
@@ -65,15 +94,21 @@ def compute_risk_scores(
     return {
         "success_probability": round(success_probability, 3),
         "overall_risk_score": round(overall_risk_score, 1),
-        "price_risk": round(price_risk, 1),
-        "lead_time_risk": round(lead_time_risk, 1),
-        "compliance_risk": round(compliance_risk, 1),
-        "reputation_risk": round(reputation_risk, 1),
+        "price_risk": round(final_scores["price_risk"], 1),
+        "lead_time_risk": round(final_scores["lead_time_risk"], 1),
+        "compliance_risk": round(final_scores["compliance_risk"], 1),
+        "reputation_risk": round(final_scores["reputation_risk"], 1),
         "risk_breakdown": {
             "price_risk_weight": 0.30,
             "lead_time_risk_weight": 0.25,
             "compliance_risk_weight": 0.25,
             "reputation_risk_weight": 0.20
+        },
+        "_used_defaults": {
+            "price_risk": price_risk == 0 or price_risk < default_scores["price_risk"] * 0.5,
+            "lead_time_risk": lead_time_risk == 0 or lead_time_risk < default_scores["lead_time_risk"] * 0.5,
+            "compliance_risk": compliance_risk == 0 or compliance_risk < default_scores["compliance_risk"] * 0.5,
+            "reputation_risk": reputation_risk == 0 or reputation_risk < default_scores["reputation_risk"] * 0.5,
         }
     }
 
@@ -258,6 +293,39 @@ def _compute_compliance_risk(
         risk_score += 5  # EU도 규제가 엄격
     
     return min(100.0, risk_score)
+
+
+def _get_default_risk_scores(spec: ShipmentSpec) -> Dict[str, float]:
+    """
+    Provides baseline risk scores based on origin and destination.
+    """
+    origin = spec.origin_country.lower()
+    destination = spec.destination_country.lower()
+    
+    # Default scores for a baseline 'safe' route like China -> USA
+    defaults = {
+        "price_risk": 15.0,
+        "lead_time_risk": 20.0,
+        "compliance_risk": 25.0,
+        "reputation_risk": 20.0,
+    }
+
+    # Adjust based on origin
+    if "vietnam" in origin:
+        defaults["lead_time_risk"] += 5
+        defaults["reputation_risk"] += 5
+    elif "india" in origin:
+        defaults["lead_time_risk"] += 10
+        defaults["compliance_risk"] += 5
+    elif "korea" in origin:
+        defaults["price_risk"] -= 5
+        defaults["reputation_risk"] -= 5
+
+    # Adjust based on destination
+    if "europe" in destination or "eu" in destination:
+        defaults["compliance_risk"] += 10
+
+    return defaults
 
 
 def _compute_reputation_risk(

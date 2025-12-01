@@ -227,13 +227,29 @@ def enrich_analysis_result(
     market = result.get('ai_context', {}).get('assumptions', {}).get('market', 'USA')
     lead_time = result.get('lead_time', {}).get('estimate', '')
     
+    # Extract origin and destination countries from result
+    origin_country = (
+        result.get('request_data', {}).get('origin_country') or
+        result.get('shipment_spec', {}).get('origin_country') or
+        result.get('ai_context', {}).get('assumptions', {}).get('origin_country') or
+        None
+    )
+    destination_country = (
+        result.get('request_data', {}).get('destination_country') or
+        result.get('shipment_spec', {}).get('destination_country') or
+        market or
+        'USA'
+    )
+    
     if product_name or product_category:
         try:
             risk_data = generate_all_risks(
                 product_name=product_name or product_category,
                 product_category=product_category,
                 market=market,
-                estimated_lead_time=lead_time
+                estimated_lead_time=lead_time,
+                origin_country=origin_country,
+                destination_country=destination_country
             )
             # Separate warnings from macro analysis scores
             result['risk_warnings'] = risk_data.get("warnings", [])

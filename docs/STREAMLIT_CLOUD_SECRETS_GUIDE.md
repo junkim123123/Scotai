@@ -34,16 +34,16 @@ GEMINI_MODEL = "gemini-2.5-flash"
 
 # PostgreSQL 연결 정보
 # 방법 1: 전체 연결 문자열 사용 (권장)
-DATABASE_URL = "postgresql://postgres:Klm73598910@@db.hcdhiiuoasbfgvoyoyli.supabase.co:5432/postgres"
+DATABASE_URL = "postgresql://postgres:YOUR_PASSWORD_ENCODED@YOUR_DATABASE_HOST:5432/postgres"
 
 # 방법 2: 개별 구성 요소 사용 (선택사항)
 # [connections.postgresql]
 # dialect = "postgresql"
-# host = "db.hcdhiiuoasbfgvoyoyli.supabase.co"
+# host = "YOUR_DATABASE_HOST"
 # port = 5432
 # database = "postgres"
 # username = "postgres"
-# password = "Klm73598910@"
+# password = "YOUR_DATABASE_PASSWORD"
 
 ENVIRONMENT = "production"
 DEBUG = "false"
@@ -59,12 +59,12 @@ postgresql://[username]:[password]@[host]:[port]/[database]
 
 예시:
 ```
-postgresql://postgres:Klm73598910@@db.hcdhiiuoasbfgvoyoyli.supabase.co:5432/postgres
+postgresql://postgres:YOUR_PASSWORD_ENCODED@YOUR_DATABASE_HOST:5432/postgres
 ```
 
 **주의사항:**
 - 비밀번호에 특수문자(`@`)가 포함되어 있으므로 URL 인코딩이 필요할 수 있습니다
-- `@`는 `%40`으로 인코딩: `postgresql://postgres:Klm73598910%40@db.hcdhiiuoasbfgvoyoyli.supabase.co:5432/postgres`
+- `@`는 `%40`으로 인코딩: `postgresql://postgres:YOUR_PASSWORD%40@YOUR_DATABASE_HOST:5432/postgres`
 
 ### 4단계: 저장 및 배포
 

@@ -136,13 +136,19 @@ class TestFallbackLogic:
     
     def test_default_lead_time(self):
         """Test default lead time generation"""
-        lead_time = get_default_lead_time("USA", "general")
-        assert "일" in lead_time or "days" in lead_time.lower(), "Lead time should contain time unit"
-    
+        lead_time_data = get_default_lead_time("USA", "general")
+        assert isinstance(lead_time_data, dict)
+        assert "breakdown" in lead_time_data
+        lead_time_str = lead_time_data["breakdown"]
+        assert "d)" in lead_time_str.lower() or "days" in lead_time_str.lower(), "Lead time should contain time unit"
+
     def test_default_lead_time_korea(self):
         """Test default lead time for Korea market"""
-        lead_time = get_default_lead_time("South Korea", "general")
-        assert "일" in lead_time or "days" in lead_time.lower()
+        lead_time_data = get_default_lead_time("South Korea", "general")
+        assert isinstance(lead_time_data, dict)
+        assert "breakdown" in lead_time_data
+        lead_time_str = lead_time_data["breakdown"]
+        assert "d)" in lead_time_str.lower() or "days" in lead_time_str.lower()
 
 
 if __name__ == "__main__":

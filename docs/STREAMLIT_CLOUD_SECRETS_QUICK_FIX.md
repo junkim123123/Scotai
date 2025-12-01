@@ -18,7 +18,7 @@
 ```toml
 [general]
 authorized_users = [
-    {"email": "*", "password": "1228"}
+    {"email": "*", "password": "YOUR_PASSWORD"}
 ]
 
 [external_api]
@@ -29,11 +29,11 @@ GEMINI_MODEL = "gemini-2.5-flash"
 
 [connections.postgresql]
 dialect = "postgresql"
-host = "db.hcdhiiuoasbfgvoyoyli.supabase.co"
+host = "YOUR_DATABASE_HOST"
 port = 5432
 database = "postgres"
 username = "postgres"
-password = "Klm73598910@"
+password = "YOUR_DATABASE_PASSWORD"
 
 ENVIRONMENT = "production"
 DEBUG = "false"

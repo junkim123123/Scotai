@@ -104,7 +104,7 @@ def clean_text(text: str) -> str:
     return text.lower().strip()
 
 
-def parse_volume(text: str, llm_suggestion: Optional[int] = None) -> int:
+def parse_volume(text: str) -> Optional[int]:
     """
     Parse volume from text using regex. Prioritize explicit "units" pattern over other numbers.
     
@@ -112,17 +112,16 @@ def parse_volume(text: str, llm_suggestion: Optional[int] = None) -> int:
     1. FIRST: Look for explicit "X units" or "X unit" pattern (highest priority)
     2. SECOND: Look for "Xk" or "X만" patterns
     3. THIRD: Look for standalone large numbers (> 100, not years)
-    4. Fallback to llm_suggestion or default 1000
+    4. Return None if no number found
     
     Args:
         text: Input text
-        llm_suggestion: Optional suggestion from LLM
     
     Returns:
-        Parsed volume (int)
+        Parsed volume (int) or None
     """
     if not text:
-        return llm_suggestion or 1000
+        return None
     
     text_clean = clean_text(text)
     
@@ -169,9 +168,9 @@ def parse_volume(text: str, llm_suggestion: Optional[int] = None) -> int:
     for num_str in all_numbers:
         try:
             num_val = int(num_str.replace(',', ''))
-            # Accept numbers between 100 and 1,000,000 (reasonable quantity range)
+            # Accept numbers between 100 and 5,000,000 (reasonable quantity range)
             # Exclude years and very small numbers (likely packaging)
-            if 100 <= num_val <= 1000000 and num_val not in year_range:
+            if 100 <= num_val <= 5000000 and num_val not in year_range:
                 # Check if this number appears in packaging context (e.g., "20 bags", "250 cartons")
                 # If so, skip it (it's likely not the total volume)
                 num_context = text_clean[max(0, text_clean.find(num_str) - 20):text_clean.find(num_str) + len(num_str) + 20]
@@ -186,8 +185,7 @@ def parse_volume(text: str, llm_suggestion: Optional[int] = None) -> int:
         # Return the largest reasonable number (most likely to be the volume)
         return max(quantity_candidates)
     
-    # Fallback to LLM suggestion or default
-    return llm_suggestion or 1000
+    return None
 
 
 def parse_country(text: str) -> str:
@@ -373,8 +371,13 @@ def normalize_input(user_text: str, llm_parsed_json: Dict[str, Any]) -> Dict[str
         except (ValueError, TypeError):
             pass
     
-    parsed_volume = parse_volume(user_text, llm_volume)
-    result['detected_volume'] = parsed_volume
+    parsed_volume = parse_volume(user_text)
+    if parsed_volume is not None:
+        result['detected_volume'] = parsed_volume
+    elif llm_volume is not None:
+        result['detected_volume'] = llm_volume
+    else:
+        result['detected_volume'] = 1000
     
     # Parse country/market
     parsed_country = parse_country(user_text)

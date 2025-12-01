@@ -6,7 +6,7 @@ NexSupply AI - Analysis Page (v2.0)
 """
 import streamlit as st
 import re
-from utils.theme import GLOBAL_THEME_CSS
+from utils.design_system import apply_theme, ui_step_indicator, ui_info_box
 from config.locales import DEFAULT_LANG
 from dotenv import load_dotenv
 import time
@@ -22,7 +22,7 @@ st.set_page_config(
 )
 
 # --- 2. APPLY GLOBAL THEME ---
-st.markdown(GLOBAL_THEME_CSS, unsafe_allow_html=True)
+apply_theme()
 
 # --- 3. EMAIL VERIFICATION ---
 if not st.session_state.get('user_email'):
@@ -40,33 +40,53 @@ if 'shipment_input' in st.session_state:
     # If returning from the results page, restore the previous input
     st.session_state.user_input = st.session_state.shipment_input.get('user_input', '')
 
-# --- 3.5. CHECK SESSION STATE (product from landing page) ---
-# The product name should already be in session_state.user_input if coming from app.py redirect
-# No need to check query params here as app.py handles the redirect
-
-
 # --- 4. PAGE HEADER & INSTRUCTIONS ---
-st.title("📦 AI-Powered Landed Cost Estimator")
+st.title("📦 Feasibility Study & Landed Cost Analysis")
 st.markdown(
-    "**AI-calculated estimates for import costs, margins, and risks.**\n\n*A final, accurate quote requires review by a human expert.*"
+    "**AI-powered feasibility studies for import costs, margins, and risks.**\n\n*A final, accurate quote requires review by a human expert.*"
 )
+
+ui_step_indicator(1, labels=["Input Details", "AI Analysis", "Strategic Results"])
+
 st.markdown("---")
 
+# --- [수정] 예시 데이터 섹션 (그럴듯한 B2B 상품으로 변경) ---
 with st.container(border=True):
-    st.markdown("""
-    **How it works:**
-    1.  **Describe your shipment** in the text box below.
-    2.  **(Optional)** Add details like HTS codes or unit weight in the advanced options.
-    3.  **Click "Analyze"** to get a complete breakdown.
-    """)
-    st.markdown("---")
-    st.markdown("💡 **Example Input:**")
-    st.code("I want to import 5,000 bags of shrimp chips from South Korea. FOB price is $0.30 per unit. I plan to sell them for $4 each on Amazon FBA in the US.", language=None)
+    st.markdown("### 💡 Need inspiration?")
+    st.markdown("Click the button below to load a realistic sourcing scenario.")
+    
+    # 3가지 다른 시나리오 제공 (있어 보이는 걸로)
+    col_ex1, col_ex2, col_ex3 = st.columns(3)
+    
+    # 시나리오 1: 요가 매트 (스테디셀러)
+    with col_ex1:
+        if st.button("🧘 Yoga Mats (China→USA)", width='stretch'):
+            sample_text = "I want to import 2,000 units of 'Eco-friendly TPE Yoga Mats' from China to USA. FOB price is $4.50 per unit. Target retail price is $32 on Amazon FBA."
+            st.session_state.user_input = sample_text
+            st.session_state.main_input = sample_text  # 위젯 키를 직접 수정
+            st.toast("✅ Example loaded! Scroll down and click 'Get Full Analysis'.", icon="⬇️")
+            time.sleep(0.5) # 토스트 메시지 볼 시간 주고 리런
+            st.rerun()
 
-# "Try Example" button is more prominent now
-if st.button("⚡ Try Example", use_container_width=True, type="secondary", help="Load the example input to see how it works"):
-    st.session_state.user_input = "I want to import 5,000 bags of shrimp chips from South Korea. FOB price is $0.30 per unit. I plan to sell them for $4 each on Amazon FBA in the US."
-    st.rerun()
+    # 시나리오 2: 블루투스 스피커 (전자제품)
+    with col_ex2:
+        if st.button("🔊 BT Speakers (Korea→USA)", width='stretch'):
+            sample_text = "Sourcing 500 units of 'Portable Waterproof Bluetooth Speakers' from South Korea to Los Angeles. Unit cost is $18.50. Planning to sell for $65 via Shopify DTC."
+            st.session_state.user_input = sample_text
+            st.session_state.main_input = sample_text  # 위젯 키를 직접 수정
+            st.toast("✅ Example loaded! Scroll down and click 'Get Full Analysis'.", icon="⬇️")
+            time.sleep(0.5)
+            st.rerun()
+
+    # 시나리오 3: 유기농 타월 (베트남 소싱)
+    with col_ex3:
+        if st.button("🧺 Organic Towels (Vietnam→US)", width='stretch'):
+            sample_text = "Importing 10,000 pcs of 'Organic Cotton Hand Towels' from Vietnam to New York. FOB: $1.20/pc. Retail: $8.99. Looking for low tariff options."
+            st.session_state.user_input = sample_text
+            st.session_state.main_input = sample_text  # 위젯 키를 직접 수정
+            st.toast("✅ Example loaded! Scroll down and click 'Get Full Analysis'.", icon="⬇️")
+            time.sleep(0.5)
+            st.rerun()
 
 st.markdown("---")
 with st.container(border=True):
@@ -88,28 +108,22 @@ def validate_input(text):
 
     text_lower = text.lower()
     missing = []
-    # More specific keywords for product
     if not any(kw in text_lower for kw in ['product', 'item', 'unit', 'bag', 'box', 'chip', 'speaker', 'toy']):
         missing.append("You need to specify the **product** to accurately check regulations and tariffs.")
-    # More specific keywords for origin
     if not any(kw in text_lower for kw in ['from', 'korea', 'china', 'vietnam']):
         missing.append("The **country of origin** significantly affects logistics costs and risks.")
-    # More specific keywords for destination
     if not any(kw in text_lower for kw in ['to', 'usa', 'us', 'europe']):
         missing.append("The **destination country** is required for accurate tariff calculations.")
-    # Price check
     if not (re.search(r'\d', text) and any(kw in text_lower for kw in ['$', '¥', '€', 'won', 'dollar', 'price', 'cost'])):
         missing.append("The unit price is missing. **Price** information is key to profitability analysis.")
-    # Quantity check
     if not re.search(r'\d{2,}', text) or not any(kw in text_lower for kw in ['quantity', 'units', 'pieces', 'bags', 'boxes']):
         missing.append("The most important detail, **quantity**, is missing. Total cost cannot be calculated without it.")
         
     if missing:
-        # Show one suggestion at a time to not overwhelm the user
-        st.info(f"💡 **Expert Tip:** {missing[0]}", icon="💡")
-        return True # Still valid to proceed, but with suggestions
+        ui_info_box(f"**Expert Tip:** {missing[0]}", type="warning", icon="💡")
+        return True
     
-    st.success("✅ Great! The key information is included, which increases the accuracy of the analysis.", icon="👍")
+    ui_info_box("Great! The key information is included, which increases the accuracy of the analysis.", type="success", icon="✅")
     return True
 
 with st.container(border=True):
@@ -123,8 +137,20 @@ with st.container(border=True):
         key="main_input"
     )
     st.session_state.user_input = user_input
-    
-    # Display validation feedback
+
+    # --- [NEW] Image Uploader ---
+    uploaded_files = st.file_uploader(
+        "📷 Upload Product Image or Quote (Optional)",
+        type=['png', 'jpg', 'jpeg'],
+        accept_multiple_files=True,
+        help="Upload an image of the product or a quotation sheet for more accurate analysis."
+    )
+    st.session_state.uploaded_images = []
+    if uploaded_files:
+        for uploaded_file in uploaded_files:
+            st.session_state.uploaded_images.append(uploaded_file.getvalue())
+        st.success(f"{len(uploaded_files)} image(s) uploaded successfully!")
+
     is_valid_input = validate_input(user_input)
 
 # --- 6. ADVANCED OPTIONS ---
@@ -146,21 +172,20 @@ with st.expander("⚙️ Advanced Options"):
             help="The selected profile will adjust the tone of the final verdict and expert comments."
         )
 
-# Analyze Button - Prominent CTA
 is_loading = st.session_state.get('is_analyzing', False)
 user_input_clean = (st.session_state.get('user_input', '') or '').strip()
-min_chars = 10
+# Allow image-only analysis
+has_image = 'uploaded_images' in st.session_state and st.session_state.uploaded_images
+min_chars = 10 if not has_image else 0
 button_disabled = len(user_input_clean) < min_chars or is_loading
 
-# Analyze Button with better visual feedback
-# Single button centered
 col1, col2, col3 = st.columns([1, 2, 1])
 with col2:
     analyze_button = st.button(
         "🚀 Get Full Analysis",
         key="analyze_btn",
         type="primary",
-        use_container_width=True,
+        width='stretch',
         disabled=button_disabled,
         help="Calculates landed cost, profit margin, and risks based on your input."
     )
@@ -172,45 +197,54 @@ with col2:
 # --- 7. FORM SUBMISSION LOGIC ---
 if analyze_button:
     user_input_clean = (st.session_state.get('user_input', '') or '').strip()
+    image_data_list = st.session_state.get('uploaded_images', [])
     
-    if not user_input_clean:
-        st.error("Please enter a shipment description to start the analysis.")
+    if not user_input_clean and not image_data_list:
+        st.error("Please describe your shipment or upload an image to start.")
     else:
-        # Phase 1: Parse user input using new NLP parser
+        # Store image data in session state to pass to the next page
+        st.session_state['image_data_list'] = image_data_list
+
         try:
             from core.nlp_parser import parse_user_input
-            shipment_spec = parse_user_input(user_input_clean)
+            # Pass both text and image for multimodal parsing
+            shipment_spec = parse_user_input(user_input_clean, image_data_list[0] if image_data_list else None)
             
-            # Store ShipmentSpec in session state
             st.session_state["shipment_spec"] = shipment_spec.model_dump()
             
-            # Also store legacy format for backward compatibility
             from config.constants import DEFAULT_RETAIL_PRICE
             hts_code_input = st.session_state.get('hts_code', '') or ''
             st.session_state["shipment_input"] = {
                 'user_input': user_input_clean,
+                'image_data_list': image_data_list,
                 'retail_price': shipment_spec.target_retail_price or DEFAULT_RETAIL_PRICE,
-                'include_fba': "fba" in user_input_clean.lower() or shipment_spec.channel and "fba" in shipment_spec.channel.lower(),
+                'include_fba': "fba" in user_input_clean.lower() or (shipment_spec.channel and "fba" in shipment_spec.channel.lower()),
                 'hts_code': hts_code_input.strip() if hts_code_input else '',
                 'investment_profile': st.session_state.get('investment_profile', 'Neutral')
             }
             
         except Exception as e:
-            # Fallback to legacy format if parsing fails
             import logging
             logging.warning(f"Phase 1 parser failed, using legacy format: {e}")
             from config.constants import DEFAULT_RETAIL_PRICE
             hts_code_input = st.session_state.get('hts_code', '') or ''
             st.session_state["shipment_input"] = {
                 'user_input': user_input_clean,
+                'image_data_list': image_data_list,
                 'retail_price': DEFAULT_RETAIL_PRICE,
                 'include_fba': "fba" in user_input_clean.lower(),
                 'hts_code': hts_code_input.strip() if hts_code_input else '',
             }
         
-        # Set status and switch to the results page
         st.session_state["analysis_status"] = "running"
         st.switch_page("pages/Analyze_Results.py")
+
+st.markdown("---")
+st.markdown("### Sourcing Request")
+st.markdown("Want to source this product at a better price? Our team can help.")
+if st.button("Request Sourcing", key="sourcing_request_btn"):
+    # Replace with your actual email or contact form URL
+    st.markdown('<a href="mailto:k.myungjun@nexsupply.net?subject=Sourcing Request" target="_blank">Click here to send a sourcing request</a>', unsafe_allow_html=True)
 
 # --- 8. FOOTER ---
 st.markdown("""

@@ -57,6 +57,8 @@ def extract_shipment_spec_from_text(raw_text: str) -> Dict[str, Any]:
         # Phase 5: 통화 파싱 및 변환
         retail_price_data = _extract_retail_price_with_currency(raw_text)
         
+        fob_price_data = _extract_fob_price_with_sanity_check(raw_text, normalized.get('detected_volume', 1000), product_category)
+
         spec_dict = {
             'product_name': normalized.get('product_category', 'Unknown Product'),
             'quantity': normalized.get('detected_volume', 1000),
@@ -68,21 +70,20 @@ def extract_shipment_spec_from_text(raw_text: str) -> Dict[str, Any]:
             'product_category': product_category,  # Phase 5: 제품 카테고리
             'channel': normalized.get('sales_channel', 'Amazon FBA'),
             'packaging': _extract_packaging_info(raw_text),
-            'fob_price_per_unit': None,  # AI가 추정하거나 나중에 계산
+            'fob_price_per_unit': fob_price_data['price_usd'],  # AI가 추정하거나 나중에 계산
+            'fob_price_currency': fob_price_data['currency'],
             'is_estimated': True,
             'data_warnings': []
         }
         
         # Step 4: 단가 검증 및 경고
-        warnings = []
-        if spec_dict['target_retail_price'] and spec_dict['fob_price_per_unit']:
+        warnings = fob_price_data.get('warnings', [])
+        if spec_dict.get('target_retail_price') and spec_dict.get('fob_price_per_unit'):
             if spec_dict['fob_price_per_unit'] >= spec_dict['target_retail_price']:
                 warnings.append(
-                    f"경고: 추정 FOB 단가 (${spec_dict['fob_price_per_unit']:.2f})가 "
-                    f"소매 가격 (${spec_dict['target_retail_price']:.2f})보다 높거나 같습니다. "
-                    "이것은 비현실적일 수 있습니다."
+                    f"Warning: Estimated FOB price (${spec_dict['fob_price_per_unit']:.2f}) is higher than retail price (${spec_dict['target_retail_price']:.2f}). This is likely unprofitable."
                 )
-                spec_dict['fob_price_per_unit'] = None  # 무효한 값 제거
+                # Do not nullify, just warn. Let the engine decide.
         
         spec_dict['data_warnings'] = warnings
         
@@ -416,19 +417,128 @@ def _extract_packaging_info(raw_text: str) -> Optional[Dict[str, Any]]:
     
     return packaging if packaging else None
 
+def _extract_fob_price_with_sanity_check(raw_text: str, quantity: int, product_category: Optional[str]) -> Dict[str, Any]:
+    """
+    Extracts FOB price with a sanity check to differentiate between unit and total price.
+    
+    개선사항:
+    - "total", "total value", "total cost" 등의 키워드를 더 강력하게 감지
+    - 수량이 0이 아닐 때 항상 총액을 단가로 변환 시도
+    - 여러 가격이 있을 때 가장 합리적인 것을 선택
+    """
+    import re
+    warnings = []
+    
+    # Define reasonable price range for a single unit
+    # This can be refined by product_category
+    sane_min, sane_max = (0.1, 5.0) if product_category in ['korean_snack', 'korean_ramen'] else (0.1, 100.0)
 
-def parse_user_input(raw_text: str) -> ShipmentSpec:
+    text_lower = raw_text.lower()
+    
+    # Step 1: 명시적 "per unit" 또는 "per piece" 패턴 (가장 신뢰)
+    unit_price_patterns = [
+        r'\$(\d+(?:\.\d+)?)\s*(?:per|/)\s*(?:unit|piece|pc|pcs|each|ea)',
+        r'(?:per|/)\s*(?:unit|piece|pc|pcs|each|ea)[:\s]*\$(\d+(?:\.\d+)?)',
+        r'fob[:\s]*\$(\d+(?:\.\d+)?)\s*(?:per|/)?\s*(?:unit|piece|pc|pcs|each|ea)?',
+    ]
+    
+    unit_price = None
+    for pattern in unit_price_patterns:
+        match = re.search(pattern, text_lower, re.IGNORECASE)
+        if match:
+            try:
+                unit_price = float(match.group(1).replace(',', ''))
+                if sane_min <= unit_price <= sane_max:
+                    return {'price_usd': unit_price, 'currency': 'USD', 'warnings': warnings}
+            except (ValueError, IndexError):
+                continue
+    
+    # Step 2: 명시적 "total" 키워드가 있는 가격 (총액으로 간주)
+    total_price_patterns = [
+        r'total[:\s]*(?:value|cost|price|amount|shipment)?[:\s]*\$(\d+(?:,\d{3})*(?:\.\d+)?)',
+        r'\$(\d+(?:,\d{3})*(?:\.\d+)?)\s*(?:total|for\s+all|for\s+\d+)',
+        r'(?:total|all|entire)[:\s]*\$(\d+(?:,\d{3})*(?:\.\d+)?)',
+    ]
+    
+    total_price = None
+    for pattern in total_price_patterns:
+        match = re.search(pattern, text_lower, re.IGNORECASE)
+        if match:
+            try:
+                total_price = float(match.group(1).replace(',', ''))
+                if quantity > 0:
+                    derived_unit_price = total_price / quantity
+                    if sane_min <= derived_unit_price <= sane_max:
+                        warnings.append(f"Detected total shipment value ${total_price:.2f}, calculated unit price: ${derived_unit_price:.2f}")
+                        return {'price_usd': derived_unit_price, 'currency': 'USD', 'warnings': warnings}
+            except (ValueError, IndexError):
+                continue
+    
+    # Step 3: 모든 가격 패턴 추출 (여러 가격이 있을 수 있음)
+    all_prices = []
+    price_pattern = r'\$(\d+(?:,\d{3})*(?:\.\d+)?)'
+    for match in re.finditer(price_pattern, raw_text):
+        try:
+            price = float(match.group(1).replace(',', ''))
+            all_prices.append(price)
+        except ValueError:
+            continue
+    
+    # Step 4: 여러 가격 중 가장 합리적인 것 선택
+    if all_prices:
+        # 가격을 크기순으로 정렬
+        all_prices.sort()
+        
+        # 각 가격이 단가인지 총액인지 판단
+        for price in all_prices:
+            # 단가로 보이는 경우
+            if sane_min <= price <= sane_max:
+                # 하지만 수량으로 나눴을 때도 합리적이면 총액일 수도 있음
+                if quantity > 0:
+                    derived_from_total = price / quantity
+                    if sane_min <= derived_from_total <= sane_max:
+                        # 둘 다 합리적이면, 더 작은 값이 단가일 가능성이 높음
+                        if price < derived_from_total:
+                            return {'price_usd': price, 'currency': 'USD', 'warnings': warnings}
+                        else:
+                            warnings.append(f"Detected total value ${price:.2f}, calculated unit price: ${derived_from_total:.2f}")
+                            return {'price_usd': derived_from_total, 'currency': 'USD', 'warnings': warnings}
+                return {'price_usd': price, 'currency': 'USD', 'warnings': warnings}
+            
+            # 총액으로 보이는 경우 (단가 범위를 벗어남)
+            if quantity > 0:
+                derived_unit_price = price / quantity
+                if sane_min <= derived_unit_price <= sane_max:
+                    warnings.append(f"Assumed ${price:.2f} was total shipment value, calculated unit price: ${derived_unit_price:.2f}")
+                    return {'price_usd': derived_unit_price, 'currency': 'USD', 'warnings': warnings}
+        
+        # 모든 가격이 범위를 벗어나면, 가장 작은 가격을 총액으로 간주
+        if quantity > 0 and all_prices:
+            smallest_price = all_prices[0]
+            derived_unit_price = smallest_price / quantity
+            if derived_unit_price > 0:  # 최소한 양수여야 함
+                warnings.append(f"Could not determine if ${smallest_price:.2f} is unit or total. Assuming total, calculated unit price: ${derived_unit_price:.2f}")
+                return {'price_usd': derived_unit_price, 'currency': 'USD', 'warnings': warnings}
+    
+    # Step 5: Fallback - 단가가 명시되지 않았고 총액도 감지되지 않음
+    return {'price_usd': None, 'currency': 'USD', 'warnings': warnings}
+
+
+def parse_user_input(raw_text: str, image_data: Optional[bytes] = None, api_key: Optional[str] = None) -> ShipmentSpec:
     """
     자연어 입력을 ShipmentSpec으로 변환 (Phase 1 메인 함수)
     
     이 함수는:
-    1. Gemini를 사용하여 자연어 파싱
-    2. 규칙 기반 파서로 보정
-    3. 단가 검증 및 경고 생성
-    4. ShipmentSpec 모델로 반환
+    1. Gemini Vision API를 사용하여 이미지 분석 (이미지가 제공된 경우)
+    2. Gemini를 사용하여 자연어 파싱
+    3. 규칙 기반 파서로 보정
+    4. 단가 검증 및 경고 생성
+    5. ShipmentSpec 모델로 반환
     
     Args:
         raw_text: 사용자 입력 텍스트 (예: "새우깡 5000봉지 미국에 4달러씩 팔거야")
+        image_data: Optional 이미지 바이트 데이터 (제품 사진 또는 견적서)
+        api_key: Optional Gemini API 키
         
     Returns:
         ShipmentSpec 인스턴스
@@ -437,7 +547,46 @@ def parse_user_input(raw_text: str) -> ShipmentSpec:
         ParsingError: 파싱 실패 시
     """
     try:
-        spec_dict = extract_shipment_spec_from_text(raw_text)
+        # Step 1: 이미지가 있으면 Vision 분석 수행
+        vision_insights = {}
+        if image_data:
+            try:
+                vision_insights = _analyze_image_with_vision(image_data, raw_text, api_key)
+                logger.info(f"Vision 분석 완료: {len(vision_insights)} 개 인사이트 추출")
+            except Exception as e:
+                logger.warning(f"Vision 분석 실패, 텍스트만 사용: {e}")
+        
+        # Step 2: 텍스트 파싱 (Vision 인사이트를 텍스트에 추가)
+        enhanced_text = raw_text
+        if vision_insights:
+            vision_summary = ", ".join([f"{k}: {v}" for k, v in vision_insights.items() if v])
+            enhanced_text = f"{raw_text}\n\n[이미지 분석 결과] {vision_summary}"
+        
+        spec_dict = extract_shipment_spec_from_text(enhanced_text)
+        
+        # Step 3: Vision 인사이트를 spec_dict에 병합
+        if vision_insights:
+            # 재질 정보가 있으면 패키징 정보에 추가
+            if vision_insights.get('material'):
+                if 'packaging' not in spec_dict:
+                    spec_dict['packaging'] = {}
+                spec_dict['packaging']['material'] = vision_insights['material']
+            
+            # 포장 형태 정보 추가
+            if vision_insights.get('packaging_type'):
+                if 'packaging' not in spec_dict:
+                    spec_dict['packaging'] = {}
+                spec_dict['packaging']['type'] = vision_insights['packaging_type']
+            
+            # 부피/무게 추정 정보가 있으면 활용
+            if vision_insights.get('estimated_weight_kg'):
+                # 이 정보는 나중에 비용 계산에 활용될 수 있음
+                spec_dict['_vision_weight_hint'] = vision_insights['estimated_weight_kg']
+            
+            # 데이터 경고에 Vision 분석 정보 추가
+            if 'data_warnings' not in spec_dict:
+                spec_dict['data_warnings'] = []
+            spec_dict['data_warnings'].append("이미지 분석을 통해 제품 스펙을 추출했습니다.")
         
         # ShipmentSpec 모델로 변환 및 검증
         spec = ShipmentSpec(**spec_dict)
@@ -452,4 +601,123 @@ def parse_user_input(raw_text: str) -> ShipmentSpec:
             raise
         logger.error(f"parse_user_input 실패: {e}", exc_info=True)
         raise ParsingError(f"입력 파싱 실패: {str(e)}") from e
+
+
+def _analyze_image_with_vision(image_data: bytes, context_text: str = "", api_key: Optional[str] = None) -> Dict[str, Any]:
+    """
+    Gemini Vision API를 사용하여 제품 이미지 또는 견적서를 분석합니다.
+    
+    Args:
+        image_data: 이미지 바이트 데이터
+        context_text: 컨텍스트 텍스트 (선택사항)
+        api_key: Optional Gemini API 키
+        
+    Returns:
+        추출된 인사이트 딕셔너리 (material, packaging_type, estimated_weight_kg 등)
+    """
+    try:
+        import google.generativeai as genai
+        import PIL.Image
+        import io
+        
+        # API 키 설정
+        if api_key:
+            genai.configure(api_key=api_key)
+        else:
+            import os
+            from dotenv import load_dotenv
+            load_dotenv()
+            api_key = os.getenv("GEMINI_API_KEY")
+            if not api_key:
+                raise ValueError("GEMINI_API_KEY not found")
+            genai.configure(api_key=api_key)
+        
+        # 이미지 로드
+        image = PIL.Image.open(io.BytesIO(image_data))
+        
+        # Vision 프롬프트 (멀티모달 분석)
+        vision_prompt = """이 이미지를 분석하여 다음 정보를 추출해주세요:
+
+1. **제품 재질 (Material)**: 포장재나 제품 자체의 재질을 식별하세요 (예: 알루미늄 증착 필름, 플라스틱, 종이, 유리 등)
+
+2. **포장 형태 (Packaging Type)**: 포장 방식을 설명하세요 (예: 개별 포장, 박스 포장, 진공 포장, 습기 방지 포장 등)
+
+3. **예상 무게/부피 (Estimated Weight/Volume)**: 이미지를 보고 단위당 예상 무게(kg)를 추정하세요. 정확하지 않아도 괜찮습니다.
+
+4. **제품 카테고리**: 제품이 어떤 카테고리인지 추정하세요 (예: 스낵류, 전자제품, 의류 등)
+
+5. **특수 요구사항**: 포장이나 운송에 필요한 특수 요구사항이 보이면 기록하세요 (예: 습기 방지, 충격 방지, 냉장 운송 등)
+
+JSON 형식으로 반환해주세요:
+{
+  "material": "재질 설명",
+  "packaging_type": "포장 형태",
+  "estimated_weight_kg": 숫자 (또는 null),
+  "product_category": "카테고리",
+  "special_requirements": ["요구사항1", "요구사항2"]
+}
+
+만약 견적서나 문서 이미지라면, 가격, 수량, 제품명 등의 정보를 추출해주세요."""
+        
+        # Gemini 1.5 Pro 모델 사용 (Vision 지원)
+        model = genai.GenerativeModel('gemini-1.5-pro')
+        
+        # 이미지와 텍스트를 함께 전송
+        if context_text:
+            full_prompt = f"{vision_prompt}\n\n[사용자 입력 컨텍스트]\n{context_text}"
+        else:
+            full_prompt = vision_prompt
+        
+        response = model.generate_content([full_prompt, image])
+        
+        if not response or not response.text:
+            logger.warning("Vision API 응답이 비어있습니다")
+            return {}
+        
+        # JSON 추출
+        import json
+        import re
+        
+        response_text = response.text.strip()
+        
+        # JSON 블록 추출
+        json_match = re.search(r'\{[\s\S]*\}', response_text)
+        if json_match:
+            try:
+                vision_data = json.loads(json_match.group())
+                logger.info(f"Vision 분석 결과: {vision_data}")
+                return vision_data
+            except json.JSONDecodeError:
+                logger.warning(f"JSON 파싱 실패: {response_text[:200]}")
+        
+        # JSON 파싱 실패 시 텍스트에서 키워드 추출
+        insights = {}
+        text_lower = response_text.lower()
+        
+        # 재질 키워드 매칭
+        material_keywords = {
+            'aluminum': '알루미늄',
+            'plastic': '플라스틱',
+            'paper': '종이',
+            'glass': '유리',
+            'film': '필름'
+        }
+        for keyword, material in material_keywords.items():
+            if keyword in text_lower:
+                insights['material'] = material
+                break
+        
+        # 포장 형태 키워드 매칭
+        if 'vacuum' in text_lower or '진공' in response_text:
+            insights['packaging_type'] = '진공 포장'
+        elif 'moisture' in text_lower or '습기' in response_text:
+            insights['packaging_type'] = '습기 방지 포장'
+        elif 'individual' in text_lower or '개별' in response_text:
+            insights['packaging_type'] = '개별 포장'
+        
+        return insights
+        
+    except Exception as e:
+        logger.error(f"Vision 분석 중 오류: {e}", exc_info=True)
+        return {}
 

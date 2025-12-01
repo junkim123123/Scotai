@@ -61,13 +61,13 @@ pip install --upgrade streamlit
 ```toml
 [general]
 authorized_users = [
-    {"email": "*", "password": "1228"}
+    {"email": "*", "password": "YOUR_PASSWORD"}
 ]
 ```
 
 #### 로그인 정보
 - 이메일: 아무거나 (예: `test@example.com`)
-- 비밀번호: `1228`
+- 비밀번호: `YOUR_PASSWORD` (설정한 비밀번호)
 
 ### 5. API 키 오류
 
@@ -97,7 +97,7 @@ PostgreSQL 연결이 없어도 앱은 작동합니다. 다만 분석 결과가 D
 ```toml
 [connections.postgresql]
 dialect = "postgresql"
-host = "db.hcdhiiuoasbfgvoyoyli.supabase.co"
+host = "YOUR_DATABASE_HOST"
 port = 5432
 database = "postgres"
 username = "postgres"

@@ -210,3 +210,13 @@ def analyze_input(
         
         raise ValueError(f"Failed to parse JSON from AI response: {e}\nResponse text: {response_text}")
 
+def generate_text(prompt: str, api_key: Optional[str] = None) -> str:
+    """
+    Generate plain text response from Gemini.
+    Useful for drafting emails, marketing copy, etc.
+    """
+    configure_client(api_key)
+    model = genai.GenerativeModel('gemini-2.5-flash')
+    response = model.generate_content(prompt)
+    return response.text.strip()
+

@@ -29,7 +29,7 @@ GEMINI_API_KEY=YOUR_GEMINI_API_KEY_HERE
 ```toml
 [general]
 authorized_users = [
-    {"email": "*", "password": "1228"}
+    {"email": "*", "password": "YOUR_PASSWORD"}
 ]
 
 [external_api]
@@ -37,11 +37,11 @@ gemini_api_key = "YOUR_GEMINI_API_KEY_HERE"
 
 [connections.postgresql]
 dialect = "postgresql"
-host = "db.hcdhiiuoasbfgvoyoyli.supabase.co"
+host = "YOUR_DATABASE_HOST"
 port = 5432
 database = "postgres"
 username = "postgres"
-password = "Klm73598910@"
+password = "YOUR_DATABASE_PASSWORD"
 ```
 
 ⚠️ **주의**: 이 파일은 Git에 커밋하지 마세요! (`.gitignore`에 포함됨)
@@ -82,7 +82,7 @@ http://localhost:8501
 ### 로그인 테스트
 1. 앱 실행 후 로그인 화면이 나타나는지 확인
 2. 아무 이메일 입력 (예: `test@example.com`)
-3. 비밀번호: `1228`
+3. 비밀번호: `YOUR_PASSWORD` (설정한 비밀번호)
 4. 로그인 성공 확인
 
 ### 분석 테스트

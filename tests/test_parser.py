@@ -25,7 +25,7 @@ class TestVolumeParsing:
     def test_large_number_not_hallucinated(self):
         """Bug Fix: Large numbers (293192) should NOT be reduced to 5000"""
         text = "수량은 293192개 정도입니다"
-        result = parse_volume(text, llm_suggestion=5000)
+        result = parse_volume(text)
         assert result == 293192, f"Expected 293192, got {result}"
     
     def test_k_notation(self):
@@ -43,14 +43,14 @@ class TestVolumeParsing:
     def test_fallback_to_llm_if_no_number(self):
         """Test fallback to LLM suggestion when no number in text"""
         text = "I want some products"
-        result = parse_volume(text, llm_suggestion=3000)
-        assert result == 3000, f"Expected 3000, got {result}"
+        result = parse_volume(text)
+        assert result is None, f"Expected None, got {result}"
     
     def test_default_if_no_number_no_llm(self):
         """Test default to 1000 when no number and no LLM suggestion"""
         text = "I want products"
         result = parse_volume(text)
-        assert result == 1000, f"Expected 1000, got {result}"
+        assert result is None, f"Expected None, got {result}"
     
     def test_ignore_years(self):
         """Test that years are ignored in favor of quantities"""
